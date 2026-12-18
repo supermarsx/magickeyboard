@@ -1,0 +1,19 @@
+name: Synthetic HID inventory checks
+on:
+  push:
+    branches: [prototype/clean-room-hid-inventory]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Mocked inventory on Windows
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: clean-room
+      - name: Run only fake PnP fixture
+        shell: pwsh
+        run: ./clean-room/inventory.test.ps1
