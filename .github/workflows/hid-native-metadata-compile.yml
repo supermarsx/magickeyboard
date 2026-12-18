@@ -19,4 +19,5 @@ jobs:
           sparse-checkout: clean-room/native
       - run: cmake -S clean-room/native -B build-probe
       - run: cmake --build build-probe --config Release
-      - run: echo "Compile-only: the native probe was not executed."
+      - run: |
+          echo "Compile-only: the native probe was not executed."
