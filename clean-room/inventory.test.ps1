@@ -27,7 +27,7 @@ if (@(Select-AppleHidCandidates @() 'All').Count) { throw 'Empty fixture produce
 # PowerShell dispatch. The fixture never contacts a real OS/device.
 function Get-PnpDevice {
     param([switch]$PresentOnly, [string[]]$Class, [string]$ErrorAction)
-    if (-not $PresentOnly -or ($Class -join ',') -ne 'Mouse,Keyboard,HIDClass') { throw 'Unexpected inventory request' }
+    if (-not $PresentOnly -or ($Class -join ',') -ne 'Mouse,Keyboard,HIDClass,Bluetooth') { throw 'Unexpected inventory request' }
     @([PSCustomObject]@{InstanceId='synthetic-private-mouse'; Class='Mouse'},
       [PSCustomObject]@{InstanceId='synthetic-private-error'; Class='HIDClass'})
 }
@@ -43,3 +43,20 @@ if (@($report | Where-Object { $_ -is [System.Management.Automation.WarningRecor
 if (@($report | Where-Object ProductId -eq '0269').Count -ne 1) { throw 'Expected device not reported' }
 if (($report | ConvertTo-Json -Depth 3) -match 'synthetic-private|Arbitrary sensitive') { throw 'Private metadata surfaced' }
 'Eight synthetic assertions passed, including mocked entry point'
+
+$classic = @(
+    (Entry 'Bluetooth' @('BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_VID&000205AC_PID&0269')),
+    (Entry 'Bluetooth' @('BTHENUM\{00001124-0000-1000-8000-00805f9b34fb}_VID&000205ac_PID&0267')),
+    (Entry 'Bluetooth' @('BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_VID&000105AC_PID&0321')),
+    (Entry 'Bluetooth' @('BTHENUM\{00001101-0000-1000-8000-00805F9B34FB}_VID&000205AC_PID&0321')),
+    (Entry 'Bluetooth' @('BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_LOCALMFG&05AC')),
+    (Entry 'Bluetooth' @('BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_VID&000205AC_PID&03210')),
+    (Entry 'Bluetooth' @('HID\VID_05AC&PID_0321')),
+    (Entry 'Mouse' @('BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_VID&000205AC_PID&0267')),
+    (Entry 'Bluetooth' @($null, 123, ''))
+)
+$btRows = @(Select-AppleHidCandidates $classic 'All')
+if (($btRows.ProductId -join ',') -ne '0269,0267') { throw 'Classic Bluetooth identity or namespace validation failed' }
+if (($btRows.WindowsClass -join ',') -ne 'Bluetooth,Bluetooth') { throw 'Incorrect Bluetooth inventory class' }
+if ((@(Select-AppleHidCandidates $classic 'Keyboard').ProductId -join ',') -ne '0267') { throw 'Bluetooth family filtering failed' }
+'Three classic Bluetooth assertions passed'

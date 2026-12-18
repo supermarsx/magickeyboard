@@ -27,16 +27,27 @@ function Select-AppleHidCandidates {
             'Mouse' { 'Mouse' }
             'Keyboard' { 'Keyboard' }
             'HIDClass' { 'HIDClass' }
+            'Bluetooth' { 'Bluetooth' }
             default { continue }
         }
         foreach ($hardwareId in @($entry.HardwareIds)) {
             # PnP IDs only; never use a display name as vendor evidence.
-            if ($hardwareId -notmatch '(?i)(?:^|[\\&])VID_05AC&PID_([0-9A-F]{4})(?:[\\&]|$)') { continue }
-            $pidHex = $Matches[1].ToUpperInvariant()
+            if ($hardwareId -isnot [string]) { continue }
+            # Accept only the classic Bluetooth HID service and USB-IF vendor
+            # source (0002) here. Do not equate Bluetooth SIG vendor numbers.
+            $bt = [regex]::Match($hardwareId, '(?i)^BTHENUM\\\{00001124-0000-1000-8000-00805F9B34FB\}_VID&000205AC_PID&([0-9A-F]{4})$')
+            if ($bt.Success) {
+                $pidHex = $bt.Groups[1].Value.ToUpperInvariant()
+            } elseif ($class -ne 'Bluetooth' -and
+                      $hardwareId -match '(?i)(?:^|[\\&])VID_05AC&PID_([0-9A-F]{4})(?:[\\&]|$)') {
+                $pidHex = $Matches[1].ToUpperInvariant()
+            } else {
+                continue
+            }
             if (-not $known.ContainsKey($pidHex)) { continue }
             $kind, $model = $known[$pidHex]
             if ($SelectedFamily -ne 'All' -and $SelectedFamily -ne $kind) { continue }
-            if ($class -ne 'HIDClass' -and $class -ne $kind) { continue }
+            if ($class -notin @('HIDClass', 'Bluetooth', $kind)) { continue }
             if (-not $seen.Add("$pidHex/$class")) { continue }
             [PSCustomObject]@{
                 Family = $kind
@@ -55,7 +66,7 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 if (-not (Get-Command Get-PnpDevice, Get-PnpDeviceProperty -ErrorAction SilentlyContinue | Measure-Object).Count.Equals(2)) {
     throw 'Windows PnP PowerShell commands are required. No devices were queried.'
 }
-$devices = @(Get-PnpDevice -PresentOnly -Class 'Mouse','Keyboard','HIDClass' -ErrorAction Stop)
+$devices = @(Get-PnpDevice -PresentOnly -Class 'Mouse','Keyboard','HIDClass','Bluetooth' -ErrorAction Stop)
 $skipped = 0
 $inventory = foreach ($device in $devices) {
     try {
