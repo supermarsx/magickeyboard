@@ -10,14 +10,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04]
+        os: [windows-2025, windows-11-arm, ubuntu-24.04]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           sparse-checkout: clean-room/native
-      - run: cmake -S clean-room/native -B build-probe
+      - if: matrix.os != 'windows-11-arm'
+        run: cmake -S clean-room/native -B build-probe
+      - if: matrix.os == 'windows-11-arm'
+        run: cmake -S clean-room/native -B build-probe -A ARM64
       - run: cmake --build build-probe --config Release
+      - name: Confirm the Windows ARM64 binary header without executing it
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          $bin = 'build-probe/Release/hid_collection_metadata.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $bin))
+          $offset = [BitConverter]::ToInt32($bytes, 60)
+          if ($offset -lt 64 -or $offset -gt ($bytes.Length - 6) -or
+              [BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550 -or
+              [BitConverter]::ToUInt16($bytes, ($offset + 4)) -ne 0xAA64) {
+            throw 'Not an ARM64 PE binary'
+          }
       - run: |
           echo "Compile-only: the native probe was not executed."
