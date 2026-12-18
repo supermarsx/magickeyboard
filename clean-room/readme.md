@@ -27,6 +27,6 @@ needed to run those tests; passing them is not physical validation.
 - [Microsoft HID client driver architecture](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/keyboard-and-mouse-hid-client-drivers)
 - [Upstream Linux hardware ID reference](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-ids.h) for vendor/product ID facts only; no driver code imported.
 
-Next milestone: opt-in manual inventory on exact physical variants and
+Next milestone: follow the [physical validation plan](plan.md) for opt-in manual inventory on exact physical variants and
 connection types, preserving normal Windows input. No legacy Apple binary
 used in this prototype, no installer or release.
