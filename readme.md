@@ -1,6 +1,6 @@
 # magickeyboard
 
-This is an alternative/mirror repository for the **Apple Magic Keyboard** 1 (removable batteries, rounded top), 2 (slim, embedded battery) and 3 (slim, rounded corners and embedded battery) **drivers**, plus all the Apple **keyboard layouts** currently available. Use your magic keyboard on any bluetooth enabled Windows machine.
+This repository archives legacy Apple Boot Camp keyboard installers and a separate Windows keyboard-layout pack. It started with basic keyboard support on Windows running on Macs. It is not a new driver or a guarantee for every Bluetooth PC. Windows ARM64 and recent USB-C special keys (including Globe and Lock) are unverified. For a Boot Camp Mac, prefer [Apple’s Windows support software](https://support.apple.com/en-us/102465).
 
 [![Made with brain](https://img.shields.io/badge/Made%20with-brain%E2%84%A2-orange.svg?style=flat-square)](https://www.youtube.com/watch?v=dQw4w9WgXcQ)
 [![GitHub Stars](https://img.shields.io/github/stars/supermarsx/magickeyboard?style=flat-square&label=Stars)](#)
@@ -48,6 +48,9 @@ This is an alternative/mirror repository for the **Apple Magic Keyboard** 1 (rem
 
 ## Quick Start
 
+> [!WARNING]
+> **Avoid Uninstall and Reinstall in the released layout ZIP**, including via Scoop or WinGet. The legacy tool does not verify ownership of Windows layout entries and can report success when file removal fails. The script on `main` blocks both actions; the downloadable ZIP has not changed.
+
 Recommended installation methods are [**Driver only**](#driver-only) or [**Driver and layouts**](#driver-and-layouts).
 
 
@@ -59,10 +62,10 @@ To **install only the driver** follow these steps:
 
 1. **Download** one of the installers for your keyboard version/model:
    - **Magic Keyboard 1**: [magickeyboard1_AppleKeyboardInstaller64.exe](https://github.com/supermarsx/magickeyboard/blob/main/magickeyboard1_AppleKeyboardInstaller64.exe?raw=true); 
-   - **Magic Keyboard 2 and 3**: [magickeyboard2_AppleKeyboardInstaller64.exe](https://github.com/supermarsx/magickeyboard/blob/main/magickeyboard2_AppleKeyboardInstaller64.exe?raw=true).
+   - **Legacy slim models (compatibility varies)**: [magickeyboard2_AppleKeyboardInstaller64.exe](https://github.com/supermarsx/magickeyboard/blob/main/magickeyboard2_AppleKeyboardInstaller64.exe?raw=true).
 2. **Execute** your chosen installer.
 
-Your keyboard should be working as expected.
+Test basic typing and any special keys you rely on. Compatibility varies by keyboard and Windows setup.
 
 
 ### Driver and layouts
@@ -74,10 +77,10 @@ To **install both driver and layouts** follow these steps:
 1. [**Download** drivers and layouts](https://codeload.github.com/supermarsx/magickeyboard/zip/refs/heads/main);
 2. **Execute** the appropriate installer for your keyboard version/model:
    - `magickeyboard1_AppleKeyboardInstaller64.exe` for Magic Keyboard 1;
-   - `magickeyboard2_AppleKeyboardInstaller64.exe` for Magic Keyboard 2 and 3.
+   - `magickeyboard2_AppleKeyboardInstaller64.exe` for legacy slim models (compatibility varies).
 3. **Navigate** to `All Keyboard Layouts` folder and run `MagicKeyboard.bat`.
 
-Your keyboard and respective layouts should be working.
+Verify basic typing and the selected layouts after setup.
 
 
 ### Layouts only
@@ -121,7 +124,7 @@ I needed an easy way to use Apples keyboard without getting all the bloat along 
 | Device                     | Filename                                                                                                                                                   |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Magic Keyboard 1**       | [magickeyboard1_AppleKeyboardInstaller64.exe](https://github.com/supermarsx/magickeyboard/blob/main/magickeyboard1_AppleKeyboardInstaller64.exe?raw=true)  |
-| **Magic Keyboard 2 and 3** | [magickeyboard2_AppleKeyboardInstaller64.exe](https://github.com/supermarsx/magickeyboard/blob/main/magickeyboard2_AppleKeyboardInstaller64.exe?raw=true) |
+| **Legacy slim models (compatibility varies)** | [magickeyboard2_AppleKeyboardInstaller64.exe](https://github.com/supermarsx/magickeyboard/blob/main/magickeyboard2_AppleKeyboardInstaller64.exe?raw=true) |
 
 **Layouts**
 
@@ -133,9 +136,9 @@ I needed an easy way to use Apples keyboard without getting all the bloat along 
 
 | Filename                         | Description                                                                                                                                                                                                                |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MagicKeyboard.ps1`   | **Unified installer/uninstaller** with TUI and CLI support. [[Go to file]](https://github.com/supermarsx/magickeyboard/blob/main/All%20Keyboard%20Layouts%20(1.0.3.40)/MagicKeyboard.ps1)     |
+| `MagicKeyboard.ps1`   | **Installer and layout inventory** with TUI and CLI support. [[Go to file]](https://github.com/supermarsx/magickeyboard/blob/main/All%20Keyboard%20Layouts%20(1.0.3.40)/MagicKeyboard.ps1)     |
 | `MagicKeyboard.bat` | **Launcher** for MagicKeyboard.ps1 (double-click to run). [[Go to file]](https://github.com/supermarsx/magickeyboard/blob/main/All%20Keyboard%20Layouts%20(1.0.3.40)/MagicKeyboard.bat) |
-| `install_filelist.txt`           | **List** of keyboard layout DLL  files to install or uninstall. [[Go to file]](https://github.com/supermarsx/magickeyboard/blob/main/All%20Keyboard%20Layouts%20(1.0.3.40)/install_filelist.txt)                             |
+| `install_filelist.txt`           | **List** of keyboard layout DLL files to install. [[Go to file]](https://github.com/supermarsx/magickeyboard/blob/main/All%20Keyboard%20Layouts%20(1.0.3.40)/install_filelist.txt)                             |
 | `*.dll`                          | Keyboard layout **DLL file** from Apple, list here: [Layout languages](#layout-languages).                                                                                                                                 |
 
 ## Installation instructions
@@ -227,7 +230,7 @@ If you'd like, I can add or improve the CI workflow to run the same tests across
 
 Installer UX and tests
 
-- Installer and uninstaller show friendly step-by-step messages and a completion summary. You can use `/DRYRUN` to simulate an install/uninstall and review messages without making changes.
+- Use `/DRYRUN` to preview installation or inspect existing entries without making changes.
 - Extensive tests added — the CI runs lint, format, POSIX and Windows tests and translation coverage checks. See `.github/workflows/ci.yml`.
 
 ### Locale-aware layout names
@@ -272,17 +275,15 @@ Your layout will be ready for use.
 
 ### Uninstall layouts
 
-To **uninstall all keyboard layouts** follow these steps:
+Use Windows **Settings → Time & language → Language & region → Language options → Keyboards** to [remove an input layout from your profile](https://support.microsoft.com/en-au/windows/hardware/input-devices/manage-the-language-and-keyboard-input-layout-settings-in-windows). This does not remove shared system files or registry entries.
 
-1. **Navigate** to `All Keyboard Layouts`;
-2. **Run** `MagicKeyboard.bat` and select **Uninstall** from the menu, or use command line:
+The source script on `main` can list matching items without modifying Windows:
 
-   ```powershell
-   .\MagicKeyboard.ps1 -Action Uninstall
-   ```
+```powershell
+.\MagicKeyboard.ps1 -Action Uninstall -DryRun
+```
 
-All Apple keyboard layouts should be gone.
-
+Uninstall and Reinstall without `-DryRun` return exit code 2 and preserve the existing entries. This protection does not apply to the previously released ZIP or the archived `legacy_scripts`.
 
 ## Experimental Installation Methods
 
@@ -305,10 +306,7 @@ To install using Scoop:
 
 The package will download the repository, extract it, and run the installation script.
 
-To uninstall:
-```
-scoop uninstall magickeyboard
-```
+Do not use the packaged layout uninstaller. See [Uninstall layouts](#uninstall-layouts).
 
 **Note:** If you prefer not to add the bucket, you can install manually using the manifest from the `bucket/` directory:
 
@@ -334,10 +332,7 @@ To install using WinGet with a local manifest:
 
 The package will download the repository, extract it, and run the installation script.
 
-To uninstall:
-```
-winget uninstall supermarsx.magickeyboard
-```
+Do not use the packaged layout uninstaller. See [Uninstall layouts](#uninstall-layouts).
 
 **Note:** If the package were available in the WinGet Community Repository, you could use: `winget install supermarsx.magickeyboard`
 
@@ -386,7 +381,7 @@ To **translate layout names** do the following steps:
 
 Alternatively, use the `-TranslationsFile` parameter to specify a custom translations file.
 
-When you install/reinstall layout names will use your translations.
+When you install, layout names will use your translations.
 
 
 ## Questions and problem resolution

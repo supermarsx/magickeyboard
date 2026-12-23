@@ -1,5 +1,9 @@
 # All Keyboard Layouts (1.0.3.40)
 
+> [!WARNING]
+> **Avoid Uninstall and Reinstall in the released layout ZIP**, including via Scoop or WinGet. The legacy tool does not verify ownership of Windows layout entries and can report success when file removal fails. The script on `main` blocks both actions; the downloadable ZIP has not changed.
+
+
 This folder contains the MagicKeyboard installer for Apple-style keyboard layouts on Windows, along with the associated layout DLL files.
 
 ## Quick Start
@@ -12,7 +16,7 @@ Double-click `MagicKeyboard.bat` or run:
 .\MagicKeyboard.ps1
 ```
 
-This launches an interactive menu where you can install, uninstall, backup, restore, or view layouts.
+This launches an interactive menu where you can install, back up, restore, or inspect layouts.
 
 ![MagicKeyboard TUI](../assets/example-tui.png)
 
@@ -22,8 +26,8 @@ This launches an interactive menu where you can install, uninstall, backup, rest
 # Install all layouts
 .\MagicKeyboard.ps1 -Action Install
 
-# Uninstall all layouts  
-.\MagicKeyboard.ps1 -Action Uninstall
+# Inspect layouts without changes
+.\MagicKeyboard.ps1 -Action Uninstall -DryRun
 
 # List available layouts
 .\MagicKeyboard.ps1 -Action List
@@ -47,8 +51,8 @@ This launches an interactive menu where you can install, uninstall, backup, rest
 | Action | Description |
 |--------|-------------|
 | `Install` | Install keyboard layouts (registry + DLLs to System32) |
-| `Uninstall` | Remove keyboard layouts (registry + DLLs from System32) |
-| `Reinstall` | Uninstall then reinstall layouts (refreshes registry and files) |
+| `Uninstall` | Inspect candidate files/keys with `-DryRun`; live removal is blocked |
+| `Reinstall` | Blocked because legacy installations have no ownership record |
 | `List` | Show all layouts with installation status |
 | `Backup` | Save current registry state to JSON file |
 | `Restore` | Restore registry from a backup file |
@@ -117,31 +121,9 @@ This launches an interactive menu where you can install, uninstall, backup, rest
 .\MagicKeyboard.ps1 -Action Install -Quiet
 ```
 
-### Uninstallation
+### Removal inventory
 
-```powershell
-# Uninstall all layouts
-.\MagicKeyboard.ps1 -Action Uninstall
-
-# Uninstall specific layouts
-.\MagicKeyboard.ps1 -Action Uninstall -Layouts "GermanA,FrenchA"
-
-# Preview uninstall
-.\MagicKeyboard.ps1 -Action Uninstall -DryRun
-```
-
-### Reinstallation
-
-```powershell
-# Reinstall all layouts (uninstall + install)
-.\MagicKeyboard.ps1 -Action Reinstall
-
-# Reinstall specific layouts
-.\MagicKeyboard.ps1 -Action Reinstall -Layouts "GermanA,FrenchA"
-
-# Preview reinstall
-.\MagicKeyboard.ps1 -Action Reinstall -DryRun
-```
+On `main`, use `MagicKeyboard.ps1 -Action Uninstall -DryRun` to list matching files and registry keys. They are reported as present, not owned. Live Uninstall and Reinstall return code 2 without changes.
 
 ### Listing Layouts
 
@@ -225,7 +207,7 @@ Use `-Action List` to see layouts with localized names in your language.
 
 ## Auto-Elevation
 
-The installer automatically requests Administrator privileges when needed. Actions that modify the system (Install, Uninstall, Restore) will trigger a UAC prompt if not already running elevated.
+The installer automatically requests Administrator privileges when needed. Actions that modify the system (Install and Restore) will trigger a UAC prompt if not already running elevated.
 
 All command-line options are preserved when elevating, so you can run:
 

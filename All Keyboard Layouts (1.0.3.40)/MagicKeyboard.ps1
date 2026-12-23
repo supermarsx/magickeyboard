@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    MagicKeyboard - Apple Keyboard Layouts Installer/Uninstaller for Windows
+    MagicKeyboard - Apple Keyboard Layouts Installer and Inventory for Windows
 .DESCRIPTION
     A unified TUI-based installer for Apple Magic Keyboard layouts.
-    Features auto-elevation, install/uninstall, registry backup/restore,
+    Features auto-elevation for installation, read-only removal inventory, registry backup/restore,
     dry-run simulation, and system restore point creation.
 .NOTES
     Version: 1.0.0
@@ -571,90 +571,6 @@ function Install-RegistryEntries {
     return $count
 }
 
-function Uninstall-RegistryEntries {
-    param(
-        [object]$Matrix,
-        [string[]]$LayoutFilter,
-        [switch]$DryRunMode
-    )
-    
-    $allKeys = @($Matrix.PSObject.Properties.Name)
-    $keysToProcess = if ($LayoutFilter -and $LayoutFilter.Count -gt 0) {
-        $allKeys | Where-Object { $LayoutFilter -contains $_ }
-    }
-    else { $allKeys }
-    
-    $total = @($keysToProcess).Count
-    $count = 0
-    $current = 0
-    
-    if (-not $Silent) {
-        Write-Status "Processing $total registry entries for removal..." -Type Info
-    }
-    
-    foreach ($prop in $Matrix.PSObject.Properties) {
-        $key = $prop.Name
-        
-        if ($LayoutFilter -and $LayoutFilter.Count -gt 0 -and ($LayoutFilter -notcontains $key)) {
-            continue
-        }
-        
-        $current++
-        $entry = $prop.Value
-        $regPath = Get-RegistryPath -Entry $entry
-        
-        if (-not $regPath) { 
-            Write-Status "[$current/$total] Skipping $key - no registry path" -Type Warning
-            continue 
-        }
-        
-        if (-not $Silent) {
-            Write-ProgressBar -Current $current -Total $total -Activity "Registry: $key"
-        }
-        
-        $exists = Test-Path $regPath
-        
-        if ($DryRunMode) {
-            if (-not $Silent) { Write-Host "" }
-            if ($exists) {
-                Write-Status "[$current/$total] Would delete: $key" -Type Info
-                if ($ShowDetails) {
-                    Write-Status "    Path: $regPath" -Type Info
-                }
-            }
-            else {
-                Write-Status "[$current/$total] Not present: $key" -Type Info
-            }
-            $count++
-            continue
-        }
-        
-        try {
-            if ($exists) {
-                Remove-Item -Path $regPath -Recurse -Force -ErrorAction Stop
-                if (-not $Silent) { Write-Host "" }
-                Write-Status "[$current/$total] Removed: $key" -Type Success
-                if ($ShowDetails) {
-                    Write-Status "    Path: $regPath" -Type Info
-                }
-                $count++
-            }
-            else {
-                if (-not $Silent) { Write-Host "" }
-                Write-Status "[$current/$total] Skipped (not found): $key" -Type Info
-            }
-        }
-        catch {
-            if (-not $Silent) { Write-Host "" }
-            Write-Status "[$current/$total] Failed: $key - $_" -Type Error
-            throw
-        }
-    }
-    
-    if (-not $Silent) { Write-Host "" }
-    return $count
-}
-
 function Get-FilesToProcess {
     param(
         [object]$Matrix,
@@ -783,66 +699,6 @@ function Install-LayoutFiles {
     return $installed
 }
 
-function Uninstall-LayoutFiles {
-    param(
-        [string[]]$Files,
-        [switch]$DryRunMode
-    )
-    
-    $removed = 0
-    $skipped = 0
-    $total = $Files.Count
-    
-    if (-not $Silent) {
-        Write-Status "Processing $total DLL files for removal..." -Type Info
-    }
-    
-    foreach ($file in $Files) {
-        $current = $removed + $skipped + 1
-        $destPath = Join-Path $script:System32 $file
-        
-        if (-not $Silent) {
-            Write-ProgressBar -Current $current -Total $total -Activity "Checking: $file"
-        }
-        
-        $exists = Test-Path $destPath
-        
-        if ($DryRunMode) {
-            if (-not $Silent) { Write-Host "" }
-            if ($exists) {
-                Write-Status "[$current/$total] Would delete: $file" -Type Info
-                if ($ShowDetails) {
-                    Write-Status "    Path: $destPath" -Type Info
-                }
-                $removed++
-            }
-            else {
-                Write-Status "[$current/$total] Not present: $file" -Type Info
-                $skipped++
-            }
-        }
-        else {
-            if ($exists) {
-                Remove-Item -Path $destPath -Force -ErrorAction SilentlyContinue
-                if (-not $Silent) { Write-Host "" }
-                Write-Status "[$current/$total] Deleted: $file" -Type Success
-                $removed++
-            }
-            else {
-                if (-not $Silent) { Write-Host "" }
-                Write-Status "[$current/$total] Skipped (not found): $file" -Type Info
-                $skipped++
-            }
-        }
-    }
-    
-    if (-not $Silent -and $skipped -gt 0) {
-        Write-Status "Skipped $skipped files (not present)" -Type Info
-    }
-    
-    return $removed
-}
-
 function New-SystemRestorePoint {
     param([string]$Description)
     
@@ -865,13 +721,13 @@ function Show-MainMenu {
     $elevationNote = if ($isElevated) { " (Running as Administrator)" } else { " (Will request elevation)" }
     
     Write-MenuOption -Key '1' -Description "Install keyboard layouts$elevationNote"
-    Write-MenuOption -Key '2' -Description "Uninstall keyboard layouts$elevationNote"
-    Write-MenuOption -Key '3' -Description "Reinstall keyboard layouts$elevationNote"
+    Write-MenuOption -Key '2' -Description "Uninstall keyboard layouts (blocked; use inventory below)"
+    Write-MenuOption -Key '3' -Description "Reinstall keyboard layouts (blocked for legacy layouts)"
     Write-MenuOption -Key '4' -Description "Backup current registry entries"
     Write-MenuOption -Key '5' -Description "Restore registry from backup$elevationNote"
     Write-MenuOption -Key '6' -Description "View installed layouts"
     Write-MenuOption -Key '7' -Description "Dry-run install (simulation)"
-    Write-MenuOption -Key '8' -Description "Dry-run uninstall (simulation)"
+    Write-MenuOption -Key '8' -Description "Inspect legacy layout entries (read only)"
     Write-Host ""
     Write-MenuOption -Key 'Q' -Description "Quit"
     
@@ -936,57 +792,51 @@ function Invoke-UninstallAction {
         [string[]]$LayoutFilter,
         [switch]$DryRunMode
     )
-    
-    $dryLabel = if ($DryRunMode) { " (DRY RUN)" } else { "" }
-    Write-Header "Uninstalling Layouts$dryLabel"
-    
-    if (-not $DryRunMode -and -not (Test-IsElevated)) {
-        Write-Status "Requesting elevation..." -Type Info
-        $elevArgs = @('-Action', 'Uninstall')
-        if ($LayoutFilter) { $elevArgs += @('-Layouts', ($LayoutFilter -join ',')) }
-        if ($CreateRestorePoint) { $elevArgs += '-CreateRestorePoint' }
-        if ($Silent) { $elevArgs += '-Silent' }
-        if ($Quiet) { $elevArgs += '-Quiet' }
-        if ($ShowDetails) { $elevArgs += '-ShowDetails' }
-        $elevArgs += '-NoLogo'
-        
-        $exitCode = Invoke-Elevate -Arguments $elevArgs
-        return $exitCode
+
+    if (-not $DryRunMode) {
+        Write-Status "Uninstall blocked: this legacy installer did not record which entries it owns. Nothing was removed. Use Uninstall -DryRun for inventory." -Type Error
+        return 2
     }
-    
-    if (-not $DryRunMode -and -not $Silent) {
-        Write-Host ""
-        Write-ColorText "  WARNING: This will delete files from System32 and remove registry keys!" -Color $script:Colors.Warning
-        if (-not (Read-YesNo -Prompt 'Are you sure you want to continue?')) {
-            Write-Status "Uninstall cancelled by user" -Type Info
-            return 0
-        }
-    }
-    
+
+    Write-Header "Layout Removal Inventory (Read Only)"
     try {
-        $matrix = Get-LayoutMatrix
-        
-        if ($CreateRestorePoint -and -not $DryRunMode) {
-            Write-Status "Creating system restore point..." -Type Info
-            New-SystemRestorePoint -Description 'MagicKeyboard layouts uninstall'
+        if (-not $script:RunningOnWindows) {
+            throw "Layout inventory requires Windows."
         }
-        
-        Write-Status "Removing registry entries..." -Type Info
-        $regCount = Uninstall-RegistryEntries -Matrix $matrix -LayoutFilter $LayoutFilter -DryRunMode:$DryRunMode
-        
-        Write-Status "Deleting layout files from System32..." -Type Info
-        $files = Get-FilesToProcess -Matrix $matrix -LayoutFilter $LayoutFilter
-        $fileCount = Uninstall-LayoutFiles -Files $files -DryRunMode:$DryRunMode
-        
-        Write-Host ""
-        Write-Header "Uninstall Complete$dryLabel"
-        Write-Status "Registry entries removed: $regCount" -Type Success
-        Write-Status "Files deleted: $fileCount" -Type Success
-        
+        $matrix = Get-LayoutMatrix
+        foreach ($requested in $LayoutFilter) {
+            if ($matrix.PSObject.Properties.Name -notcontains $requested) {
+                throw "Unknown layout: $requested"
+            }
+        }
+
+        $registered = 0
+        $filesFound = 0
+        foreach ($prop in $matrix.PSObject.Properties) {
+            if ($LayoutFilter -and $LayoutFilter -notcontains $prop.Name) {
+                continue
+            }
+            $entry = $prop.Value
+            if ($entry.reg_key -notmatch '\A[0-9a-f]{8}\z' -or
+                $entry.file -notmatch '\A[a-z0-9][a-z0-9._-]*\.dll\z') {
+                throw "Invalid layout record: $($prop.Name)"
+            }
+            $regPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layouts\$($entry.reg_key)"
+            $filePath = Join-Path $script:System32 $entry.file
+            if (Test-Path -LiteralPath $regPath -ErrorAction Stop) {
+                $registered++
+                Write-Status "Present, ownership unknown: $regPath" -Type Info
+            }
+            if (Test-Path -LiteralPath $filePath -ErrorAction Stop) {
+                $filesFound++
+                Write-Status "Present, ownership unknown: $filePath" -Type Info
+            }
+        }
+        Write-Status "Found $registered registry entries and $filesFound files. No changes were made." -Type Info
         return 0
     }
     catch {
-        Write-Status "Uninstall failed: $_" -Type Error
+        Write-Status "Layout inventory incomplete: $_. No changes were made." -Type Error
         return 1
     }
 }
@@ -996,73 +846,12 @@ function Invoke-ReinstallAction {
         [string[]]$LayoutFilter,
         [switch]$DryRunMode
     )
-    
-    $dryLabel = if ($DryRunMode) { " (DRY RUN)" } else { "" }
-    Write-Header "Reinstalling Layouts$dryLabel"
-    
-    if (-not $DryRunMode -and -not (Test-IsElevated)) {
-        Write-Status "Requesting elevation..." -Type Info
-        $elevArgs = @('-Action', 'Reinstall')
-        if ($LayoutFilter) { $elevArgs += @('-Layouts', ($LayoutFilter -join ',')) }
-        if ($Locale) { $elevArgs += @('-Locale', $Locale) }
-        if ($CreateRestorePoint) { $elevArgs += '-CreateRestorePoint' }
-        if ($Silent) { $elevArgs += '-Silent' }
-        if ($Quiet) { $elevArgs += '-Quiet' }
-        if ($ShowDetails) { $elevArgs += '-ShowDetails' }
-        $elevArgs += '-NoLogo'
-        
-        $exitCode = Invoke-Elevate -Arguments $elevArgs
-        return $exitCode
+
+    if ($DryRunMode) {
+        return (Invoke-UninstallAction -LayoutFilter $LayoutFilter -DryRunMode)
     }
-    
-    if (-not $DryRunMode -and -not $Silent) {
-        Write-Host ""
-        Write-ColorText "  This will uninstall and reinstall the selected keyboard layouts." -Color $script:Colors.Info
-        if (-not (Read-YesNo -Prompt 'Are you sure you want to continue?')) {
-            Write-Status "Reinstall cancelled by user" -Type Info
-            return 0
-        }
-    }
-    
-    try {
-        $matrix = Get-LayoutMatrix
-        $translations = Get-Translations
-        
-        if ($CreateRestorePoint -and -not $DryRunMode) {
-            Write-Status "Creating system restore point..." -Type Info
-            New-SystemRestorePoint -Description 'MagicKeyboard layouts reinstall'
-        }
-        
-        # Step 1: Uninstall
-        Write-Header "Step 1: Removing existing layouts$dryLabel"
-        
-        Write-Status "Removing registry entries..." -Type Info
-        $regRemoved = Uninstall-RegistryEntries -Matrix $matrix -LayoutFilter $LayoutFilter -DryRunMode:$DryRunMode
-        
-        Write-Status "Deleting layout files from System32..." -Type Info
-        $files = Get-FilesToProcess -Matrix $matrix -LayoutFilter $LayoutFilter
-        $filesRemoved = Uninstall-LayoutFiles -Files $files -DryRunMode:$DryRunMode
-        
-        # Step 2: Install
-        Write-Header "Step 2: Installing layouts$dryLabel"
-        
-        Write-Status "Installing registry entries..." -Type Info
-        $regInstalled = Install-RegistryEntries -Matrix $matrix -Translations $translations -LayoutFilter $LayoutFilter -DryRunMode:$DryRunMode
-        
-        Write-Status "Copying layout files to System32..." -Type Info
-        $filesInstalled = Install-LayoutFiles -Files $files -DryRunMode:$DryRunMode
-        
-        Write-Host ""
-        Write-Header "Reinstall Complete$dryLabel"
-        Write-Status "Registry entries: $regRemoved removed, $regInstalled installed" -Type Success
-        Write-Status "Files: $filesRemoved removed, $filesInstalled installed" -Type Success
-        
-        return 0
-    }
-    catch {
-        Write-Status "Reinstall failed: $_" -Type Error
-        return 1
-    }
+    Write-Status "Reinstall blocked: removing existing layouts is unsafe without an ownership record. No changes were made." -Type Error
+    return 2
 }
 
 function Invoke-BackupAction {
@@ -1188,8 +977,8 @@ USAGE:
 ACTIONS:
     (none)      Launch interactive TUI menu
     Install     Install keyboard layouts (requires elevation)
-    Uninstall   Uninstall keyboard layouts (requires elevation)
-    Reinstall   Uninstall then reinstall layouts (requires elevation)
+    Uninstall   Inventory layouts with -DryRun. Removal is blocked.
+    Reinstall   Blocked because ownership cannot be verified.
     List        List all available layouts and their installation status
     Backup      Backup current registry entries to JSON file
     Restore     Restore registry from a backup file (requires elevation)
@@ -1265,8 +1054,8 @@ EXAMPLES:
     # Restore from backup
     .\MagicKeyboard.ps1 -Action Restore -BackupPath "C:\my_backup.json"
 
-    # Uninstall all layouts
-    .\MagicKeyboard.ps1 -Action Uninstall
+    # Inspect layouts without changes
+    .\MagicKeyboard.ps1 -Action Uninstall -DryRun
 
 LAYOUT KEYS:
     BelgiumA, BritishA, CanadaA, ChinaSA, ChinaTA, CzechA, DanishA,
@@ -1322,9 +1111,17 @@ function Main {
             Show-PausePrompt
         }
         
-        return $result
+        # The top-level launcher uses this value as the process exit code.
+        if ($result -is [int]) {
+            $script:MainExitCode = $result
+        }
+        else {
+            Write-Status "Unexpected action result; check the output." -Type Error
+            $script:MainExitCode = 1
+        }
+        return
     }
-    
+
     while ($true) {
         $choice = Show-MainMenu
         
