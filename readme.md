@@ -50,6 +50,8 @@ This repository archives legacy Apple Boot Camp keyboard installers and a separa
 
 > [!WARNING]
 > **Avoid Uninstall and Reinstall in the released layout ZIP**, including via Scoop or WinGet. The legacy tool does not verify ownership of Windows layout entries and can report success when file removal fails. The script on `main` blocks both actions; the downloadable ZIP has not changed.
+>
+> **Existing Scoop installs:** Do not update `magickeyboard`, including through a bulk app update. See [Scoop](#scoop) for how to hold this package.
 
 Recommended installation methods are [**Driver only**](#driver-only) or [**Driver and layouts**](#driver-and-layouts).
 
@@ -292,6 +294,8 @@ Uninstall and Reinstall without `-DryRun` return exit code 2 and preserve the ex
 ### Scoop
 
 [Scoop](https://scoop.sh/) is a command-line installer for Windows.
+
+> **Already installed version 1.0.3.40 through Scoop? Do not update, reinstall, or uninstall `magickeyboard`.** An app update can run the removal hook saved with that old version, even during a bulk app update. To keep updating other apps, run `scoop hold magickeyboard` (or `scoop hold -g magickeyboard` from an elevated shell for a global install). Holding skips updates; it does not prevent an explicit uninstall.
 
 To install using Scoop:
 
